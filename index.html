@@ -1,9 +1,10 @@
 <script>
 
-let currentStream;
-let useFrontCamera = true;
+let currentStream = null;
 
 async function startCamera() {
+
+    const video = document.getElementById("video");
 
     try {
 
@@ -12,72 +13,95 @@ async function startCamera() {
             currentStream.getTracks().forEach(track => track.stop());
         }
 
-        let constraints;
+        // 先檢查是否支援
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
 
-        // 手機使用前後鏡頭
-        if (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) {
+            alert("瀏覽器不支援攝影機");
 
-            constraints = {
-                video: {
-                    facingMode: useFrontCamera ? "user" : "environment"
-                },
-                audio: false
-            };
-
-        } else {
-
-            // 筆電 / 桌機
-            constraints = {
-                video: true,
-                audio: false
-            };
-
+            return;
         }
+
+        // 最穩定設定
+        const constraints = {
+            video: {
+                width: { ideal: 1280 },
+                height: { ideal: 720 }
+            },
+            audio: false
+        };
 
         currentStream = await navigator.mediaDevices.getUserMedia(constraints);
 
-        const video = document.getElementById("video");
-
         video.srcObject = currentStream;
 
-        // 等待影片載入
-        await video.play();
+        video.onloadedmetadata = async () => {
 
-        console.log("攝影機啟動成功");
+            try {
+
+                await video.play();
+
+                console.log("攝影機啟動成功");
+
+            } catch (playError) {
+
+                console.error(playError);
+
+                alert("影片播放失敗");
+
+            }
+
+        };
 
     } catch (error) {
 
         console.error(error);
 
-        alert("無法開啟攝影機：\n" + error.message);
+        let message = "";
+
+        switch(error.name) {
+
+            case "NotAllowedError":
+                message = "你拒絕了攝影機權限";
+                break;
+
+            case "NotFoundError":
+                message = "找不到攝影機設備";
+                break;
+
+            case "NotReadableError":
+                message = "攝影機被其他程式使用中";
+                break;
+
+            case "OverconstrainedError":
+                message = "攝影機不支援目前設定";
+                break;
+
+            default:
+                message = error.message;
+        }
+
+        alert("無法開啟攝影機：\n" + message);
 
     }
-}
-
-function switchCamera() {
-
-    useFrontCamera = !useFrontCamera;
-
-    startCamera();
-
 }
 
 function takePhoto() {
 
     const video = document.getElementById("video");
-    const canvas = document.getElementById("canvas");
-    const photo = document.getElementById("photo");
 
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
+    const canvas = document.getElementById("canvas");
+
+    const photo = document.getElementById("photo");
 
     const ctx = canvas.getContext("2d");
 
+    canvas.width = video.videoWidth;
+
+    canvas.height = video.videoHeight;
+
     ctx.drawImage(video, 0, 0);
 
-    const imageData = canvas.toDataURL("image/png");
-
-    photo.src = imageData;
+    photo.src = canvas.toDataURL("image/png");
 
 }
 
